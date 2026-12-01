@@ -1,23 +1,24 @@
 # Third-party notices
 
-## NVIDIA laptop GPU power unlock (`src/OmenCore.NvidiaPower`)
+## OmenCore
 
-The MAX/CURRENT power backend is derived from:
+OmenCore Lite is built on **OmenCore** by **TheAntiPopAU (Matthew Hurley)** and its contributors:
+<https://github.com/theantipopau/omencore>. `src/OmenCore.Core`, `src/OmenCore.HardwareWorker` and the tests in
+`src/OmenCore.Core.Tests` come from OmenCore 4.5.1 (MIT licence, see `LICENSE`), with small opt-in additions for
+Lite. All of OmenCore's hardware research (HP WMI BIOS commands, model database, fan hand-back behaviour) is theirs.
 
-- **nvidia-power-control** by **timmyy123**: the original research into the driver's `romOverride` MAX policy and
-  the internal NVAPI RmControl call used for CURRENT.
-- **OmenCore-Prophecy** and **Prophecy Power Unlocker** by **bobshmo**: the Blackwell/Ada generalisation, the
-  VBIOS and driver resolvers, the safety checks (registry backup, readback and rollback, idle-only writes) and the
-  Victus fan-engine preparation.
+## PawnIO
 
-Both authors gave permission for this code to be included in OmenCore (confirmed to the OmenCore maintainer on
-the OmenCore Discord). The upstream `nvidia-power-control` repository carries no licence file, so the code is
-used under that permission rather than under a published licence. If either author wants it changed or removed,
-open an issue and it will be.
+`src/OmenCore.Lite/drivers/` holds the PawnIO userspace library (`PawnIOLib.dll`) and PawnIO modules (`*.bin`),
+as shipped with OmenCore. The PawnIO driver itself is installed separately. Project and licences:
+<https://pawnio.eu>.
 
-OmenCore adds an opt-in switch (off by default), confirmation prompts, and the Victus guard that sets HP
-performance mode and pauses the fan engine around a CURRENT write; it does not write when that preparation fails.
+## NuGet packages
 
-## NvAPIWrapper.Net
+Restored at build time, not stored in this repository. Each keeps its own licence:
 
-Used by OmenCore's NVIDIA GPU code (`OmenCore.Core`). Licensed LGPL-3.0. It stays a separate, replaceable DLL next to OmenCore.exe.
+- **LibreHardwareMonitorLib**: CPU/GPU sensors in the out-of-process hardware worker (MPL-2.0).
+- **NvAPIWrapper.Net**: NVIDIA GPU code in `OmenCore.Core` (LGPL-3.0). It stays a separate, replaceable DLL.
+- **Hardcodet.NotifyIcon.Wpf**: the tray icon.
+- **HidSharp**, **CUE.NET**, **RGB.NET**, **NAudio**, **Microsoft.Toolkit.Uwp.Notifications**: used by parts of
+  `OmenCore.Core` (peripheral RGB, audio, notifications) that Lite does not call but still compiles.

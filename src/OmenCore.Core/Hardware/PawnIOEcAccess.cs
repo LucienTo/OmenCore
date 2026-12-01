@@ -114,7 +114,31 @@ namespace OmenCore.Hardware
         /// Enable experimental keyboard EC writes. Set this to true when ExperimentalEcKeyboardEnabled is on.
         /// </summary>
         public static bool EnableExperimentalKeyboardWrites { get; set; } = false;
-        
+
+        // Board-specific extra write addresses granted by a host with its own evidence (e.g. OmenCore.Lite on
+        // 8BAC, whose DSDT names the keyboard zone colour fields Z01R..Z04B). Empty unless a host opts in; the
+        // full app never calls AllowBoardSpecificWrites.
+        private static readonly HashSet<ushort> BoardSpecificWriteAddresses = new();
+        private static readonly object BoardSpecificLock = new();
+
+        /// <summary>
+        /// Opt-in: also allow writes to exactly these EC addresses for this process. <paramref name="reason"/>
+        /// should cite the evidence (board, DSDT field names). Does not widen the global allowlist.
+        /// </summary>
+        public static void AllowBoardSpecificWrites(IEnumerable<ushort> addresses, string reason)
+        {
+            lock (BoardSpecificLock)
+            {
+                foreach (var a in addresses) BoardSpecificWriteAddresses.Add(a);
+            }
+            System.Diagnostics.Debug.WriteLine($"[PawnIOEcAccess] Board-specific EC writes allowed ({reason})");
+        }
+
+        private static bool IsBoardSpecificWriteAllowed(ushort address)
+        {
+            lock (BoardSpecificLock) return BoardSpecificWriteAddresses.Contains(address);
+        }
+
         /// <summary>
         /// Enable exclusive EC access diagnostic mode.
         /// When enabled, acquires and holds the EC mutex exclusively for diagnostic purposes.
@@ -466,7 +490,8 @@ namespace OmenCore.Hardware
             // CRITICAL SAFETY CHECK: Only allow writes to pre-approved addresses
             // Also allow experimental keyboard addresses if explicitly enabled
             bool isAllowed = AllowedWriteAddresses.Contains(address) ||
-                             (EnableExperimentalKeyboardWrites && ExperimentalKeyboardAddresses.Contains(address));
+                             (EnableExperimentalKeyboardWrites && ExperimentalKeyboardAddresses.Contains(address)) ||
+                             IsBoardSpecificWriteAllowed(address);
             
             if (!isAllowed)
             {

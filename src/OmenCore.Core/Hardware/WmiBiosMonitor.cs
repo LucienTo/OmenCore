@@ -37,7 +37,7 @@ namespace OmenCore.Hardware
         private readonly PawnIOMsrAccess? _msrAccess;
         private readonly string _systemModel;
         private readonly bool _preferWorkerCpuTempForModel;
-        private readonly bool _workerBackedCpuTempOverrideEnabled;
+        private bool _workerBackedCpuTempOverrideEnabled;
         private bool _disposed;
 
         // Cached values for performance
@@ -294,6 +294,18 @@ namespace OmenCore.Hardware
         /// True when model-specific CPU temperature source override is active.
         /// </summary>
         public bool IsModelCpuTempOverrideActive => _preferWorkerCpuTempForModel;
+
+        /// <summary>
+        /// Opt-in for a host that has its own evidence that this board's WMI CPU temperature reads
+        /// low: always use the LHM-backed package temperature, exactly as the per-model list in
+        /// ShouldPreferWorkerCpuTemp does. Not called by the full app. OmenCore.Lite uses it for its
+        /// owner's 8BAC (16-wf0xxx), where WMI read 15-20°C under HWiNFO's package temperature.
+        /// </summary>
+        public void PreferWorkerCpuTemperature()
+        {
+            _workerBackedCpuTempOverrideEnabled = true;
+            _logging?.Info("[WmiBiosMonitor] CPU temperature: host requested the LHM package sensor over WMI BIOS");
+        }
 
         /// <summary>
         /// Human-readable model name used for CPU temperature source override decisions.

@@ -698,6 +698,18 @@ namespace OmenCore.Hardware
         }
         
         /// <summary>
+        /// Send the heartbeat query (fan count, 0x10) once, outside the 60 s heartbeat timer. For a host that has
+        /// let the firmware go idle on purpose (OmenCore.Lite's WMI-quiet Auto, 8BAC) and needs fan writes to be
+        /// honoured again straight away. Returns true if the firmware answered.
+        /// </summary>
+        public bool SendHeartbeatNow()
+        {
+            if (!_isAvailable) return false;
+            var result = SendBiosCommand(BiosCmd.Default, CMD_FAN_GET_COUNT, new byte[4], 4);
+            return result != null && result.Length >= 1;
+        }
+
+        /// <summary>
         /// Try a series of heartbeat queries to "wake up" the WMI interface on 2023+ models.
         /// </summary>
         private bool TryHeartbeatSequence()
@@ -791,7 +803,9 @@ namespace OmenCore.Hardware
         private void HeartbeatCallback(object? state)
         {
             if (!_isAvailable || _wmiCommandsDisabled) return;
-            
+            // Read gate on: skip silently instead of logging a failed heartbeat and degrading health.
+            if (s_suppressBackgroundReads || s_suppressHeartbeat) return;
+
             try
             {
                 // Send a simple fan count query to keep the interface active
@@ -1477,7 +1491,15 @@ namespace OmenCore.Hardware
         /// Set GPU power preset.
         /// OmenMon: Cmd.Default, 0x22
         /// </summary>
-        public bool SetGpuPower(GpuPowerLevel level)
+        public bool SetGpuPower(GpuPowerLevel level) => SetGpuPower(level, peakTemperatureC: null);
+
+        /// <summary>
+        /// Set GPU power preset, optionally with an explicit byte 3. On boards whose BIOS copies byte 3
+        /// into the NVIDIA GPS temperature target (e.g. 8BAC: GC22 writes PEGP.GPSV, ACPI default 0x57 = 87 °C),
+        /// a caller that knows its board passes that default instead of the 0 <see cref="BuildGpuPowerPayload"/>
+        /// sends. Opt-in; the parameterless overload is unchanged.
+        /// </summary>
+        public bool SetGpuPower(GpuPowerLevel level, byte? peakTemperatureC)
         {
             if (!_isAvailable)
             {
@@ -1488,7 +1510,7 @@ namespace OmenCore.Hardware
             try
             {
                 var payload = BuildGpuPowerPayload(level);
-                var data = new byte[4] { payload.customTgp, payload.ppab, payload.dState, payload.peakTemperature };
+                var data = new byte[4] { payload.customTgp, payload.ppab, payload.dState, peakTemperatureC ?? payload.peakTemperature };
 
                 _logging?.Info($"Sending GPU power command: Level={level}, CustomTgp={data[0]}, PPAB={data[1]}, DState={data[2]}");
                 _logging?.Debug($"[GitHub #91 Debug] GPU power bytes: [{string.Join(",", data)}]");
@@ -2694,8 +2716,78 @@ namespace OmenCore.Hardware
         /// <param name="inData">Input data bytes (can be null)</param>
         /// <param name="outDataSize">Expected output size: 0, 4, 128, 1024, or 4096</param>
         /// <returns>Output data bytes or empty array on success, null on failure</returns>
+        // ── Opt-in read gate (OmenCore.Lite experiment, board 8BAC) ─────────────────────────────
+        // On some 2023+ boards any HP WMI call keeps manual fan control "unlocked" (see the heartbeat
+        // note on this class); 8BAC only returned fans to the BIOS ~70-90 s after all WMI traffic
+        // stopped (docs/8BAC-EVIDENCE.md §3). While the gate is on, background READ commands are
+        // dropped (return null, no failure counting). Writes always pass, so thermal protection
+        // can still act. Off by default; the full app never sets it.
+        private static volatile bool s_suppressBackgroundReads;
+        private static volatile bool s_suppressHeartbeat;
+
+        /// <summary>
+        /// Opt-in: drop only the heartbeat (0x10, timer and background calls) process-wide. On 8BAC the heartbeat
+        /// re-unlocks manual fan control after the BIOS has taken the fans back, while plain reads do not
+        /// (docs/8BAC-EVIDENCE.md §3). Off by default; the full app never sets it.
+        /// </summary>
+        public static bool SuppressHeartbeat
+        {
+            get => s_suppressHeartbeat;
+            set => s_suppressHeartbeat = value;
+        }
+        private static long s_suppressedReadCount;
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, byte> s_passedWhileSuppressed = new();
+        private static readonly HashSet<uint> s_backgroundReadCommands = new()
+        {
+            CMD_FAN_GET_COUNT, // 0x10 heartbeat
+            CMD_TEMP_GET,      // 0x23
+            CMD_FAN_MAX_GET,   // 0x26
+            CMD_SYSTEM_GET_DATA, // 0x28
+            CMD_FAN_GET_LEVEL, // 0x2D
+            CMD_FAN_GET_TABLE, // 0x2F
+            CMD_FAN_GET_RPM,   // 0x38
+        };
+
+        /// <summary>Opt-in: drop background HP WMI read commands process-wide (writes still pass).</summary>
+        public static bool SuppressBackgroundReads
+        {
+            get => s_suppressBackgroundReads;
+            set
+            {
+                if (value) s_passedWhileSuppressed.Clear();
+                s_suppressBackgroundReads = value;
+            }
+        }
+
+        /// <summary>How many reads the gate has dropped since process start.</summary>
+        public static long SuppressedReadCount => Interlocked.Read(ref s_suppressedReadCount);
+
+        /// <summary>Default-class command types that went to the firmware while the gate was on.</summary>
+        public static IReadOnlyCollection<uint> CommandsPassedWhileSuppressed => new List<uint>(s_passedWhileSuppressed.Keys);
+
+        private static bool ShouldDropForReadGate(BiosCmd command, uint commandType)
+        {
+            if (s_suppressHeartbeat && !s_suppressBackgroundReads &&
+                command == BiosCmd.Default && commandType == CMD_FAN_GET_COUNT)
+            {
+                Interlocked.Increment(ref s_suppressedReadCount);
+                return true;
+            }
+            if (!s_suppressBackgroundReads) return false;
+            if (command == BiosCmd.Default && s_backgroundReadCommands.Contains(commandType))
+            {
+                Interlocked.Increment(ref s_suppressedReadCount);
+                return true;
+            }
+            s_passedWhileSuppressed.TryAdd(((uint)command << 8) ^ commandType, 0);
+            return false;
+        }
+
         private byte[]? SendBiosCommand(BiosCmd command, uint commandType, byte[]? inData, byte outDataSize)
         {
+            if (ShouldDropForReadGate(command, commandType))
+                return null;
+
             // Use legacy WMI if it was already determined to work
             if (_useLegacyWmi)
             {

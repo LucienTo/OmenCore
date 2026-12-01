@@ -11,8 +11,8 @@
     <!-- Hide console window when running -->
     <OutputType>WinExe</OutputType>
     
-    <!-- Use main app icon -->
-    <ApplicationIcon>..\OmenCoreApp\Assets\OmenCore.ico</ApplicationIcon>
+    <!-- Same icon as Lite -->
+    <ApplicationIcon>..\OmenCore.Lite\Assets\OmenCoreLite.ico</ApplicationIcon>
     
     <!-- Version info -->
     <AssemblyVersion>4.5.1.0</AssemblyVersion>

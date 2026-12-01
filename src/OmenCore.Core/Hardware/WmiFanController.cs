@@ -72,6 +72,8 @@ namespace OmenCore.Hardware
         private readonly LoggingService? _logging;
         private readonly bool _strictFanModeReadback;
         private readonly bool _allowV1AutoModeFloorClear;
+        // Opt-in (ModelCapabilities.AllowManualZeroFanLevel): 0 % = SetFanLevel(0, 0), manual control kept.
+        private readonly bool _allowManualZeroLevel;
 
         // Opt-in (Settings, off by default): do not send the V1 "SetFanLevel(20, 20)" transition hint when handing fans back to the
         // BIOS. On boards that skip the matching (0, 0) floor clear the hint is never undone, and #227, #226, #217 and #143 show fans
@@ -254,9 +256,11 @@ namespace OmenCore.Hardware
             bool allowV1AutoModeFloorClear = true,
             int? maxModeDropChecksBeforeReapply = null,
             ushort[]? ecFanTachometerOffsets = null,
-            bool skipV1LevelHint = false)
+            bool skipV1LevelHint = false,
+            bool allowManualZeroLevel = false)
         {
             _skipV1LevelHint = skipV1LevelHint;
+            _allowManualZeroLevel = allowManualZeroLevel;
             _hwMonitor = hwMonitor;
             _logging = logging;
             _wmiBios = injectedWmiBios ?? new HpWmiBios(logging);
@@ -655,7 +659,7 @@ namespace OmenCore.Hardware
 
             // Manual 0% can wedge some firmware states (fans stop and fail to recover).
             // For safety and model compatibility, map 0% to BIOS auto mode.
-            if (percent == 0)
+            if (percent == 0 && !_allowManualZeroLevel)
             {
                 _logging?.Info("SetFanSpeed(0) mapped to RestoreAutoControl for firmware-safe silent behavior.");
                 return RestoreAutoControl();
@@ -799,7 +803,7 @@ namespace OmenCore.Hardware
 
             // Safety mapping: dual 0% means return to BIOS auto. On V2 firmware,
             // explicit manual 0% can produce "fans dead" behavior on some Victus units.
-            if (cpuPercent == 0 && gpuPercent == 0)
+            if (cpuPercent == 0 && gpuPercent == 0 && !_allowManualZeroLevel)
             {
                 _logging?.Info("SetFanSpeeds(0,0) mapped to RestoreAutoControl for firmware-safe silent behavior.");
                 return RestoreAutoControl();

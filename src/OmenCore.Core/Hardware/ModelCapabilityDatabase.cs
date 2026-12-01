@@ -126,6 +126,14 @@ namespace OmenCore.Hardware
         public bool? AllowV1AutoModeFloorClear { get; set; }
 
         /// <summary>
+        /// Opt-in (default false): a 0 % fan request writes fan level 0 and keeps manual control, instead of being
+        /// mapped to a BIOS auto hand-back. Only for a caller that keeps re-evaluating a curve and runs thermal
+        /// protection (OmenCore Lite's Custom curve on 8BAC); a latched level 0 with nothing re-evaluating it is unsafe.
+        /// The explicit Auto hand-back (RestoreAutoControl) is unaffected.
+        /// </summary>
+        public bool AllowManualZeroFanLevel { get; set; }
+
+        /// <summary>
         /// Optional model-specific override for how many low Max-mode telemetry checks must be
         /// observed before reasserting SetFanMax(true). Null uses the controller default.
         /// </summary>

@@ -2643,9 +2643,34 @@ namespace OmenCore.Services
         /// <summary>A ramp delay no longer than the evaluation tick adds nothing but a lost tick, so it is skipped.</summary>
         public static bool RampDelayFitsWithinTick(double delaySeconds, int tickMs) => delaySeconds * 1000.0 <= tickMs;
 
+        private readonly RollingTemperatureAverage _curveCpuAverage = new();
+        private readonly RollingTemperatureAverage _curveGpuAverage = new();
+
+        /// <summary>
+        /// Opt-in (0 = off, the default): the fan curve, its dead zone and spike detection use the average of the last
+        /// N seconds of temperature instead of the latest reading, so one-second CPU package spikes no longer move the
+        /// fans. Thermal protection is unaffected (it reads the raw temperatures in the monitor loop).
+        /// Used by OmenCore Lite (5 s).
+        /// </summary>
+        public int CurveTemperatureAverageSeconds { get; set; }
+
         private Task ApplyCurveIfNeededAsync(double cpuTemp, double gpuTemp, bool immediate = false, CancellationToken ct = default)
         {
             ct.ThrowIfCancellationRequested();
+
+            if (CurveTemperatureAverageSeconds > 0)
+            {
+                // Record every tick; an immediate apply (mode switch, new curve) still uses the latest reading.
+                var window = TimeSpan.FromSeconds(CurveTemperatureAverageSeconds);
+                var nowUtc = DateTime.UtcNow;
+                var cpuAvg = _curveCpuAverage.AddAndAverage(nowUtc, cpuTemp, window);
+                var gpuAvg = _curveGpuAverage.AddAndAverage(nowUtc, gpuTemp, window);
+                if (!immediate)
+                {
+                    cpuTemp = cpuAvg;
+                    gpuTemp = gpuAvg;
+                }
+            }
             // Skip curve application if thermal protection is active
             if (_thermalProtectionActive)
                 return Task.CompletedTask;

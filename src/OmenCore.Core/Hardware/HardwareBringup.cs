@@ -18,6 +18,16 @@ namespace OmenCore.Hardware
     public class HardwareBringup
     {
         public HardwareBringup(LoggingService logging, AppConfig config)
+            : this(logging, config, tuneModelConfig: null)
+        {
+        }
+
+        /// <param name="tuneModelConfig">
+        /// Optional hook run once, after board detection and before the fan controller is built, so a
+        /// host with its own evidence for its board can adjust the resolved <see cref="ModelCapabilities"/>
+        /// (e.g. OmenCore.Lite on its owner's 8BAC). The full app passes null; behaviour is unchanged.
+        /// </param>
+        public HardwareBringup(LoggingService logging, AppConfig config, Action<ModelCapabilities>? tuneModelConfig)
         {
             // ═══════════════════════════════════════════════════════════════════
             // SELF-SUSTAINING MONITORING ARCHITECTURE (v2.8.6+)
@@ -134,6 +144,11 @@ namespace OmenCore.Hardware
             // reference, so dispose its own WMI wrapper now instead of leaving it for the GC finalizer.
             try { capabilityService.Dispose(); }
             catch (Exception ex) { logging.Debug($"CapabilityDetectionService dispose failed: {ex.Message}"); }
+
+            if (tuneModelConfig != null && capabilities.ModelConfig != null)
+            {
+                tuneModelConfig(capabilities.ModelConfig);
+            }
 
             Capabilities = capabilities;
 

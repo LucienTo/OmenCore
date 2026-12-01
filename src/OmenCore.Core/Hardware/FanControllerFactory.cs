@@ -432,7 +432,8 @@ namespace OmenCore.Hardware
                     // still have a perfectly readable tachometer, and on the boards where
                     // GetFanRpmDirect is refused it is the only physical RPM source there is.
                     ecFanTachometerOffsets: _capabilities?.ModelConfig?.EcFanTachometerOffsets,
-                    skipV1LevelHint: _skipV1LevelHint);
+                    skipV1LevelHint: _skipV1LevelHint,
+                    allowManualZeroLevel: _capabilities?.ModelConfig?.AllowManualZeroFanLevel ?? false);
                 if (controller.IsAvailable)
                 {
                     if (conservativeWmiProfile)
