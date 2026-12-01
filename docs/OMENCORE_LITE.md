@@ -97,6 +97,7 @@ while the flyout is visible, on a background task.
 
 | File | What |
 |---|---|
+| `../../installer/OmenCoreLite.iss` | Setup: installs to Program Files, runs `OmenCoreLite.exe --register-startup` / `--unregister-startup` for the start-with-Windows choice, deletes both tasks on uninstall. |
 | `Services/ScheduledTasks.cs` | The log-on and on-demand launch tasks (Task Scheduler API). |
 | `App.xaml.cs` | Single instance, tray icon and menu, crash handlers, OMEN key wiring. |
 | `Services/LiteHardwareService.cs` | All hardware orchestration and the `BoardTuning` table. |

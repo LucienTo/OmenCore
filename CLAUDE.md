@@ -18,7 +18,7 @@ and `src/OmenCore.Core.Tests` come from OmenCore 4.5.1.
 | `src/OmenCore.Core/` | Hardware/service library (HP WMI BIOS, fans, EC via PawnIO, sensors). |
 | `src/OmenCore.HardwareWorker/` | Out-of-process LibreHardwareMonitor worker; published next to the Lite exe. |
 | `src/OmenCore.Core.Tests/` | xUnit tests for Core (~1500). |
-| `installer/` | `Install OmenCore Lite.cmd` + PowerShell install/uninstall scripts, copied into each build. |
+| `installer/OmenCoreLite.iss` | Inno Setup script; `build-lite.ps1` compiles it to `artifacts\OmenCoreLite-<ver>-Setup.exe` (Inno Setup 6 in `%LOCALAPPDATA%\Programs`). |
 | `build-lite.ps1` | Publishes Lite + worker to `publish\lite-win-x64\` and a zip to `artifacts\`. |
 
 ## Build & test

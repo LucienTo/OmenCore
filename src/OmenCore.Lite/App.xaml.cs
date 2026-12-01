@@ -38,6 +38,21 @@ namespace OmenCore.Lite
                 return;
             }
 
+            // Used by the setup: register or remove the start-with-Windows task for this exe, then exit.
+            if (HasArg(e.Args, "--register-startup") || HasArg(e.Args, "--unregister-startup"))
+            {
+                var exe = Environment.ProcessPath;
+                if (!string.IsNullOrEmpty(exe))
+                {
+                    if (HasArg(e.Args, "--register-startup"))
+                        ScheduledTasks.Register(ScheduledTasks.StartupTaskName, exe, atLogon: true);
+                    else if (ScheduledTasks.Exists(ScheduledTasks.StartupTaskName))
+                        ScheduledTasks.Delete(ScheduledTasks.StartupTaskName);
+                }
+                Shutdown();
+                return;
+            }
+
             // Must happen before anything touches OmenCore.AppHost.
             LiteHardwareService.IsolateCoreConfig();
 
@@ -211,6 +226,9 @@ namespace OmenCore.Lite
 
             _trayIcon.ContextMenu = menu;
         }
+
+        private static bool HasArg(string[] args, string name) =>
+            Array.Exists(args, a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
 
         private static bool IsElevated()
         {

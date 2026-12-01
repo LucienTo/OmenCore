@@ -88,11 +88,6 @@ if ($LASTEXITCODE -ne 0) {
 # Single-file publish leaves debug symbols beside the exes; they are not needed to run.
 Get-ChildItem $publishDir -Filter *.pdb | Remove-Item -Force
 
-# The small installer ships beside the exes (and in the zip): "Install OmenCore Lite.cmd" installs to Program Files.
-foreach ($f in @("Install OmenCore Lite.cmd", "Install-OmenCoreLite.ps1", "Uninstall-OmenCoreLite.ps1")) {
-    Copy-Item -Path (Join-Path $root "installer\$f") -Destination (Join-Path $publishDir $f) -Force
-}
-
 $zipPath = Join-Path $artifactsDir "OmenCoreLite-$version-$Runtime.zip"
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 Compress-Archive -Path (Join-Path $publishDir '*') -DestinationPath $zipPath
@@ -100,7 +95,34 @@ Compress-Archive -Path (Join-Path $publishDir '*') -DestinationPath $zipPath
 $hash = (Get-FileHash $zipPath -Algorithm SHA256).Hash
 Set-Content -Path "$zipPath.sha256" -Value "$hash  $([IO.Path]::GetFileName($zipPath))" -NoNewline
 
+# Setup.exe (Inno Setup 6). Looked up in the per-user and machine-wide install folders, or on PATH.
+$iscc = @(
+    (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe"),
+    (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"),
+    (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe")
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if (-not $iscc) { $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source }
+
+$setupPath = $null
+$setupHash = $null
+if ($iscc) {
+    Write-Host "Compiling Setup.exe with Inno Setup..." -ForegroundColor Yellow
+    & $iscc /Q "/DMyAppVersion=$version" "/DSourceDir=$publishDir" "/DOutputDir=$artifactsDir" (Join-Path $root "installer\OmenCoreLite.iss")
+    if ($LASTEXITCODE -ne 0) {
+        throw "Inno Setup failed with exit code $LASTEXITCODE"
+    }
+    $setupPath = Join-Path $artifactsDir "OmenCoreLite-$version-Setup.exe"
+    $setupHash = (Get-FileHash $setupPath -Algorithm SHA256).Hash
+    Set-Content -Path "$setupPath.sha256" -Value "$setupHash  $([IO.Path]::GetFileName($setupPath))" -NoNewline
+} else {
+    Write-Host "Inno Setup 6 not found: skipping Setup.exe (winget install JRSoftware.InnoSetup)" -ForegroundColor DarkYellow
+}
+
 Write-Host ""
 Write-Host "[OK] Standalone executable built at: $publishDir\OmenCoreLite.exe" -ForegroundColor Green
 Write-Host "[OK] Portable ZIP created at:        $zipPath" -ForegroundColor Green
 Write-Host "[OK] SHA256:                         $hash" -ForegroundColor Green
+if ($setupPath) {
+    Write-Host "[OK] Setup created at:               $setupPath" -ForegroundColor Green
+    Write-Host "[OK] Setup SHA256:                   $setupHash" -ForegroundColor Green
+}

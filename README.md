@@ -76,24 +76,28 @@ is put together is in [docs/OMENCORE_LITE.md](docs/OMENCORE_LITE.md).
 You'll need the [PawnIO](https://pawnio.eu) driver for keyboard colours and the fan RPM read-out. Close OMEN Gaming
 Hub and OmenCore first: they'll fight Lite over the fans.
 
-1. Build it (see below), or grab the zip and unzip it.
-2. Double-click **`Install OmenCore Lite.cmd`** and say yes to the admin prompt.
+1. Download **`OmenCoreLite-<version>-Setup.exe`** from the Releases page (or build it, see below).
+2. Run it and say yes to the admin prompt. Windows SmartScreen may warn about an unknown publisher, because the
+   setup isn't code-signed: click **More info → Run anyway**.
 
 It installs to `C:\Program Files\OmenCoreLite`, adds a Start menu shortcut and an uninstaller in Settings > Apps,
-and starts Lite. After that, opening it doesn't ask for admin anymore. Lite needs admin rights to talk to the
+can set Lite to start with Windows, and starts it. If Lite is running, the setup asks you to exit it from the tray
+first, so the fans get handed back to the BIOS properly. After that, opening it doesn't ask for admin anymore. Lite needs admin rights to talk to the
 BIOS, so it sets up a scheduled task for that, which is also why it lives in Program Files.
 
-To update, run the installer from the new build. To remove it: Settings > Apps > OmenCore Lite > Uninstall.
+To update, run the newer setup. To remove it: Settings > Apps > OmenCore Lite > Uninstall.
 
 ## Build
 
-Needs the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+Needs the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), and
+[Inno Setup 6](https://jrsoftware.org/isinfo.php) for the setup (`winget install JRSoftware.InnoSetup`).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build-lite.ps1
 ```
 
-Everything ends up in `publish\lite-win-x64\` (plus a zip in `artifacts\`).
+The exes end up in `publish\lite-win-x64\`; the setup, a portable zip and their SHA256 files in `artifacts\`.
+The version comes from `VERSION.txt`.
 
 ## Disclaimer
 

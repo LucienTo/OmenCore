@@ -15,7 +15,7 @@ First standalone release of OmenCore Lite, split from a fork of OmenCore 4.5.1.
 - `8BAC` keyboard: one colour for all zones, colour and brightness sliders (EC registers).
 - Opening Lite while it runs shows its flyout. Installed in Program Files, it asks for admin only once (an on-demand
   launch task); the start-with-Windows button only controls the log-on start.
-- Small installer (`Install OmenCore Lite.cmd`): installs to Program Files with a Start menu shortcut and an
-  uninstaller in Settings > Apps.
+- Setup (`OmenCoreLite-<version>-Setup.exe`, Inno Setup): installs to Program Files with a Start menu shortcut, an
+  uninstaller in Settings > Apps and an optional start-with-Windows task; asks you to exit a running Lite first.
 - Ships its own hardware worker; no full OmenCore install needed.
 - Repository slimmed to Lite, OmenCore.Core, the hardware worker and Core's tests.
